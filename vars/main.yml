@@ -1,0 +1,68 @@
+---
+# Internal variables — do not override directly; use the public
+# interface from defaults/main.yml instead.
+
+# Base postgresql.conf settings shared by all supported versions.
+postgresql_config__base_parameters:
+  checkpoint_completion_target: 0.9
+  checkpoint_timeout: 5min
+  datestyle: 'ISO, MDY'
+  dynamic_shared_memory_type: posix
+  effective_cache_size: 4GB
+  listen_addresses: localhost
+  log_destination: stderr
+  log_line_prefix: '%m [%p] %q%u@%d '
+  log_min_messages: warning
+  log_timezone: Etc/UTC
+  logging_collector: 'off'
+  maintenance_work_mem: 64MB
+  max_connections: 100
+  max_wal_senders: 10
+  max_wal_size: 1GB
+  min_wal_size: 80MB
+  password_encryption: scram-sha-256
+  port: 5432
+  random_page_cost: 4
+  shared_buffers: 128MB
+  ssl: 'off'
+  timezone: Etc/UTC
+  wal_buffers: -1
+  wal_level: replica
+  work_mem: 4MB
+
+# Version-specific additions and removals, merged over the base map.
+# Keys are major versions; the presence of a key also defines the set
+# of supported versions.
+postgresql_config__version_parameters:
+  16:
+    old_snapshot_threshold: -1
+  17:
+    io_combine_limit: 128kB
+  18:
+    file_copy_method: copy
+    io_combine_limit: 128kB
+    io_method: worker
+    vacuum_truncate: 'on'
+  19:
+    file_copy_method: copy
+    io_combine_limit: 128kB
+    io_method: worker
+    vacuum_truncate: 'on'
+
+# Default pg_hba.conf rules used when
+# postgresql_config_hba_default_rules_enabled is true.
+postgresql_config__default_hba_rules:
+  - type: local
+    database: all
+    user: all
+    method: peer
+  - type: host
+    database: all
+    user: all
+    address: 127.0.0.1/32
+    method: scram-sha-256
+  - type: host
+    database: all
+    user: all
+    address: ::1/128
+    method: scram-sha-256

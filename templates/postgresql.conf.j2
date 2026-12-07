@@ -1,0 +1,22 @@
+#jinja2:trim_blocks:True,lstrip_blocks:True
+# Managed by Ansible role gudron.postgresql_config — do not edit manually.
+# Generated for PostgreSQL {{ postgresql_version }}.
+
+{# Render a GUC value: booleans as on/off, numbers bare, lists joined,
+   everything else single-quoted with embedded quotes doubled. #}
+{% macro render_setting(value) -%}
+{%- if value is sameas true -%}
+on
+{%- elif value is sameas false -%}
+off
+{%- elif value is number -%}
+{{ value }}
+{%- elif value is sequence and value is not string -%}
+'{{ value | join(',') }}'
+{%- else -%}
+'{{ value | string | replace("'", "''") }}'
+{%- endif -%}
+{%- endmacro %}
+{% for key, value in postgresql_config__effective_parameters | dictsort %}
+{{ key }} = {{ render_setting(value) }}
+{% endfor %}

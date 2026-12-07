@@ -1,0 +1,30 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    postgresql_version: 17
+    postgresql_config_dest: /etc/postgresql-config
+    postgresql_config_env_file_enabled: true
+    # Fake value used only for the molecule run; real deployments must
+    # supply postgresql_admin_password from ansible-vault.
+    postgresql_admin_password: fake-molecule-password-not-a-secret
+    postgresql_database: appdb
+    postgresql_config_parameters:
+      listen_addresses: '*'
+      max_connections: 200
+      shared_buffers: 256MB
+    postgresql_config_extra_parameters:
+      jit: 'off'
+    postgresql_config_env_extra:
+      POSTGRES_INITDB_ARGS: --data-checksums
+    postgresql_config_hba_rules:
+      - type: host
+        database: appdb
+        user: app
+        address: 172.16.0.0/12
+        method: scram-sha-256
+        options:
+          clientcert: verify-full
+  roles:
+    - role: gudron.postgresql_config

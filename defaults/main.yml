@@ -1,0 +1,65 @@
+---
+# Major PostgreSQL version the configuration is generated for.
+# Supported values: 16, 17, 18, 19. Anything else fails validation.
+postgresql_version: 17
+
+# Directory the configuration files are written to. Installation-method
+# roles consume the generated files from this location (e.g. mount it
+# into a container or symlink/copy into the cluster data directory).
+postgresql_config_dest: /opt/postgresql/config
+
+# Ownership and permissions of the destination directory.
+postgresql_config_dest_group: root
+postgresql_config_dest_mode: '0755'
+postgresql_config_dest_owner: root
+
+# Ownership and permissions of postgresql.conf and pg_hba.conf.
+postgresql_config_file_group: root
+postgresql_config_file_mode: '0640'
+postgresql_config_file_owner: root
+
+# User-defined postgresql.conf settings. Merged over the built-in
+# version-aware defaults (see vars/main.yml); keys here win.
+postgresql_config_parameters: {}
+
+# Arbitrary additional postgresql.conf settings appended on top of
+# everything else. Use for parameters the role does not know about.
+postgresql_config_extra_parameters: {}
+
+# When true, the built-in default pg_hba.conf rules (local peer auth,
+# localhost scram-sha-256) are prepended to postgresql_config_hba_rules.
+postgresql_config_hba_default_rules_enabled: true
+
+# Additional pg_hba.conf rules. Each rule is a map:
+#   type: local|host|hostssl|hostnossl|hostgssenc|hostnogssenc
+#   database: database name or 'all'
+#   user: user name or 'all'
+#   address: CIDR address (required for non-local rules)
+#   method: auth method (peer, scram-sha-256, md5, trust, ...)
+#   options: optional map or string of method options
+postgresql_config_hba_rules: []
+
+# Container-method env file generation. Disabled by default.
+postgresql_config_env_file_enabled: false
+
+# Name of the env file inside postgresql_config_dest.
+postgresql_config_env_file_name: postgresql.env
+
+# The env file contains secrets, keep it private.
+postgresql_config_env_file_mode: '0600'
+
+# Extra KEY=value entries merged into the env file (e.g. POSTGRES_INITDB_ARGS).
+postgresql_config_env_extra: {}
+
+# Superuser name written to the env file as POSTGRES_USER.
+postgresql_admin_user: postgres
+
+# Superuser password written to the env file as POSTGRES_PASSWORD.
+# NEVER set a real value here — fill it from ansible-vault in your
+# inventory (see README.md). Required when the env file is enabled.
+postgresql_admin_password: ''
+
+# Initial database written to the env file as POSTGRES_DB.
+# When empty, POSTGRES_DB is omitted (the container image then falls
+# back to POSTGRES_USER).
+postgresql_database: ''

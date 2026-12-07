@@ -1,0 +1,113 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    verify_dest: /etc/postgresql-config
+  tasks:
+    - name: Check that generated files exist
+      ansible.builtin.stat:
+        path: "{{ verify_dest }}/{{ item }}"
+      register: verify_files
+      loop:
+        - postgresql.conf
+        - pg_hba.conf
+        - postgresql.env
+
+    - name: Assert that generated files exist
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+        fail_msg: 'Generated file is missing: {{ item.item }}'
+        quiet: true
+      loop: "{{ verify_files.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Assert that the env file has mode 0600
+      ansible.builtin.assert:
+        that:
+          - env_stat.stat.mode == '0600'
+        fail_msg: >-
+          The env file must be mode 0600, got {{ env_stat.stat.mode }}.
+        quiet: true
+      vars:
+        env_stat: >-
+          {{ verify_files.results
+             | selectattr('item', 'equalto', 'postgresql.env')
+             | first }}
+
+    - name: Assert that postgresql.conf and pg_hba.conf have mode 0640
+      ansible.builtin.assert:
+        that:
+          - item.stat.mode == '0640'
+        fail_msg: '{{ item.item }} must be mode 0640, got {{ item.stat.mode }}.'
+        quiet: true
+      loop: >-
+        {{ verify_files.results
+           | rejectattr('item', 'equalto', 'postgresql.env')
+           | list }}
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read generated files
+      ansible.builtin.slurp:
+        src: "{{ verify_dest }}/{{ item }}"
+      register: verify_contents
+      loop:
+        - postgresql.conf
+        - pg_hba.conf
+        - postgresql.env
+
+    - name: Decode generated file contents
+      ansible.builtin.set_fact:
+        verify_conf_content: >-
+          {{ (verify_contents.results
+              | selectattr('item', 'equalto', 'postgresql.conf')
+              | first)['content'] | b64decode }}
+        verify_hba_content: >-
+          {{ (verify_contents.results
+              | selectattr('item', 'equalto', 'pg_hba.conf')
+              | first)['content'] | b64decode }}
+        verify_env_content: >-
+          {{ (verify_contents.results
+              | selectattr('item', 'equalto', 'postgresql.env')
+              | first)['content'] | b64decode }}
+
+    - name: Assert that postgresql.conf contains expected parameters
+      ansible.builtin.assert:
+        that:
+          - "'max_connections = 200' in verify_conf_content"
+          - '"shared_buffers = ''256MB''" in verify_conf_content'
+          - '"listen_addresses = ''*''" in verify_conf_content'
+          - "'port = 5432' in verify_conf_content"
+          # Version-specific parameter present for PostgreSQL 17.
+          - "'io_combine_limit' in verify_conf_content"
+          # Parameter removed in PostgreSQL 17 must not be rendered.
+          - "'old_snapshot_threshold' not in verify_conf_content"
+          # Arbitrary extra parameter is rendered.
+          - '"jit = ''off''" in verify_conf_content'
+        fail_msg: 'postgresql.conf is missing expected parameters.'
+        quiet: true
+
+    - name: Assert that pg_hba.conf contains expected rules
+      ansible.builtin.assert:
+        that:
+          - "'peer' in verify_hba_content"
+          - "'scram-sha-256' in verify_hba_content"
+          - "'172.16.0.0/12' in verify_hba_content"
+          - "'clientcert=verify-full' in verify_hba_content"
+        fail_msg: 'pg_hba.conf is missing expected rules.'
+        quiet: true
+
+    - name: Assert that the env file contains expected POSTGRES_* entries
+      ansible.builtin.assert:
+        that:
+          - "'POSTGRES_USER=postgres' in verify_env_content"
+          - "'POSTGRES_PASSWORD=fake-molecule-password-not-a-secret'
+             in verify_env_content"
+          - "'POSTGRES_DB=appdb' in verify_env_content"
+          - "'POSTGRES_INITDB_ARGS=--data-checksums' in verify_env_content"
+        fail_msg: 'The env file is missing expected POSTGRES_* entries.'
+        quiet: true

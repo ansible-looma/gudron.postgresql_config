@@ -1,0 +1,9 @@
+#jinja2:trim_blocks:True,lstrip_blocks:True
+# Managed by Ansible role gudron.postgresql_config — do not edit manually.
+
+{# Options may be a map (rendered as space-separated key=value pairs,
+   sorted for stable output) or a raw string. #}
+{% for rule in postgresql_config__effective_hba_rules %}
+{{ rule.type }}	{{ rule.database }}	{{ rule.user }}{% if rule.address is defined %}	{{ rule.address }}{% endif %}	{{ rule.method }}{% if rule.options is defined %}	{% if rule.options is mapping %}{{ rule.options | dictsort | map('join', '=') | join(' ') }}{% else %}{{ rule.options }}{% endif %}{% endif %}
+
+{% endfor %}
