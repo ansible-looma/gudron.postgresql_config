@@ -1,0 +1,94 @@
+---
+- name: "Preflight : Assert that the PostgreSQL major version is supported"
+  ansible.builtin.assert:
+    that:
+      - postgresql_version | int in postgresql_config__version_parameters | list
+    fail_msg: >-
+      Unsupported postgresql_version '{{ postgresql_version }}'.
+      Supported major versions: {{ postgresql_config__version_parameters
+      | list | map('string') | sort | join(', ') }}.
+    quiet: true
+
+- name: "Preflight : Assert that variable types are correct"
+  ansible.builtin.assert:
+    that:
+      - postgresql_config_dest is string and postgresql_config_dest | length > 0
+      - postgresql_config_parameters is mapping
+      - postgresql_config_extra_parameters is mapping
+      - postgresql_config_env_extra is mapping
+      - >-
+        postgresql_config_hba_rules is sequence
+        and postgresql_config_hba_rules is not string
+      - postgresql_config_env_file_enabled is boolean
+      - postgresql_config_hba_default_rules_enabled is boolean
+    fail_msg: >-
+      Invalid variable types. postgresql_config_dest must be a non-empty string,
+      postgresql_config_parameters / postgresql_config_extra_parameters /
+      postgresql_config_env_extra must be maps, postgresql_config_hba_rules must
+      be a list, postgresql_config_env_file_enabled and
+      postgresql_config_hba_default_rules_enabled must be booleans.
+    quiet: true
+
+- name: >-
+    Preflight : Build effective postgresql.conf parameters
+    and pg_hba.conf rules
+  ansible.builtin.set_fact:
+    postgresql_config__effective_parameters: >-
+      {{ postgresql_config__base_parameters
+         | combine(
+           postgresql_config__version_parameters[postgresql_version | int]
+         )
+         | combine(postgresql_config_parameters)
+         | combine(postgresql_config_extra_parameters) }}
+    postgresql_config__effective_hba_rules: >-
+      {{ (postgresql_config__default_hba_rules
+          if postgresql_config_hba_default_rules_enabled else [])
+         + postgresql_config_hba_rules }}
+
+- name: "Preflight : Assert that pg_hba.conf rules are valid"
+  ansible.builtin.assert:
+    that:
+      - item.type is defined
+      - >-
+        item.type in ['local', 'host', 'hostssl', 'hostnossl',
+        'hostgssenc', 'hostnogssenc']
+      - item.database is defined
+      - item.user is defined
+      - item.method is defined
+      - item.type == 'local' or item.address is defined
+    fail_msg: >-
+      Invalid pg_hba.conf rule: {{ item }}.
+      Each rule requires 'type', 'database', 'user' and 'method';
+      non-local rules also require 'address'.
+    quiet: true
+  loop: "{{ postgresql_config__effective_hba_rules }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: "Preflight : Assert that env file variables are set"
+  ansible.builtin.assert:
+    that:
+      - postgresql_admin_user is string and postgresql_admin_user | length > 0
+      - >-
+        postgresql_admin_password is string
+        and postgresql_admin_password | length > 0
+      - >-
+        postgresql_config_env_file_name is string
+        and postgresql_config_env_file_name | length > 0
+    fail_msg: >-
+      Env file generation is enabled (postgresql_config_env_file_enabled=true)
+      but required variables are missing. Set postgresql_admin_user and
+      postgresql_admin_password — the password must come from ansible-vault,
+      never from plain-text defaults.
+    quiet: true
+  when: postgresql_config_env_file_enabled
+
+- name: "Preflight : Build effective environment variables for the env file"
+  ansible.builtin.set_fact:
+    postgresql_config__effective_env: >-
+      {{ {'POSTGRES_PASSWORD': postgresql_admin_password,
+          'POSTGRES_USER': postgresql_admin_user}
+         | combine({'POSTGRES_DB': postgresql_database}
+                   if postgresql_database | length > 0 else {})
+         | combine(postgresql_config_env_extra) }}
+  when: postgresql_config_env_file_enabled
