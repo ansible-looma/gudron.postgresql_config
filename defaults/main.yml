@@ -1,7 +1,8 @@
 ---
 # Major PostgreSQL version the configuration is generated for.
 # Supported values: 16, 17, 18, 19. Anything else fails validation.
-postgresql_version: 17
+# Falls back to the legacy shared postgresql_version when set.
+postgresql_config_version: "{{ postgresql_version | default(17) }}"
 
 # Directory the configuration files are written to. Installation-method
 # roles consume the generated files from this location (e.g. mount it
@@ -22,6 +23,12 @@ postgresql_config_file_owner: root
 # version-aware defaults (see vars/main.yml); keys here win.
 postgresql_config_parameters: {}
 
+# Preset postgresql.conf settings merged into the effective parameters
+# BEFORE postgresql_config_parameters, so user-supplied parameters win.
+# Used by the wrapper role to inject the Debian cluster settings for
+# the app installation method.
+postgresql_config_preset_parameters: {}
+
 # Arbitrary additional postgresql.conf settings appended on top of
 # everything else. Use for parameters the role does not know about.
 postgresql_config_extra_parameters: {}
@@ -41,6 +48,12 @@ postgresql_config_hba_rules: []
 
 # Container-method env file generation. Disabled by default.
 postgresql_config_env_file_enabled: false
+
+# When true, the env file is generated regardless of
+# postgresql_config_env_file_enabled. Used by the docker installation
+# method, where the container receives its superuser credentials
+# through the env file.
+postgresql_config_env_file_required: false
 
 # Name of the env file inside postgresql_config_dest.
 postgresql_config_env_file_name: postgresql.env

@@ -29,7 +29,7 @@ rejected by validation.
 
 | Variable | Default | Description |
 |---|---|---|
-| `postgresql_version` | `17` | PostgreSQL major version the configuration is generated for. Integer, one of `16`, `17`, `18`, `19`. Anything else fails validation. |
+| `postgresql_config_version` | `"{{ postgresql_version \| default(17) }}"` | PostgreSQL major version the configuration is generated for. Integer, one of `16`, `17`, `18`, `19`. Anything else fails validation. Falls back to the legacy shared `postgresql_version` when set. |
 | `postgresql_config_dest` | `/opt/postgresql/config` | Output directory for all generated files. Created by the role if missing. Installation-method roles read the generated files from here. |
 
 ### Destination directory ownership
@@ -53,9 +53,10 @@ rejected by validation.
 The final `postgresql.conf` is built by merging, in order (later wins):
 
 1. built-in base defaults (`vars/main.yml`),
-2. version-specific additions/removals for `postgresql_version`,
-3. `postgresql_config_parameters`,
-4. `postgresql_config_extra_parameters`.
+2. version-specific additions/removals for `postgresql_config_version`,
+3. `postgresql_config_preset_parameters`,
+4. `postgresql_config_parameters`,
+5. `postgresql_config_extra_parameters`.
 
 Keys are rendered sorted alphabetically, so output is stable across runs.
 Values are rendered as: booleans → `on`/`off`, numbers → bare, lists →
@@ -65,6 +66,7 @@ are doubled).
 | Variable | Default | Description |
 |---|---|---|
 | `postgresql_config_parameters` | `{}` | Map of `postgresql.conf` settings overriding the built-in version-aware defaults (e.g. `shared_buffers`, `max_connections`, `listen_addresses`, `port`). |
+| `postgresql_config_preset_parameters` | `{}` | Map of preset `postgresql.conf` settings merged into the effective parameters **before** `postgresql_config_parameters`, so user-supplied parameters win on conflicts. Used by the wrapper role to inject the Debian cluster settings for the app installation method. |
 | `postgresql_config_extra_parameters` | `{}` | Map of arbitrary additional `postgresql.conf` settings the role does not model explicitly. Rendered verbatim. |
 
 ### pg_hba.conf rules
@@ -79,6 +81,7 @@ are doubled).
 | Variable | Default | Description |
 |---|---|---|
 | `postgresql_config_env_file_enabled` | `false` | Whether to generate the env file. |
+| `postgresql_config_env_file_required` | `false` | Forces env file generation regardless of `postgresql_config_env_file_enabled`. Used by the wrapper role for the docker installation method, where the container receives its superuser credentials through the env file. |
 | `postgresql_config_env_file_name` | `postgresql.env` | File name inside `postgresql_config_dest`. |
 | `postgresql_config_env_file_mode` | `'0600'` | Mode of the env file (contains secrets). |
 | `postgresql_config_env_extra` | `{}` | Extra `KEY=value` entries merged into the env file (e.g. `POSTGRES_INITDB_ARGS`). |
@@ -108,7 +111,7 @@ password does not leak into logs or diffs.
   hosts: postgresql_servers
   become: true
   vars:
-    postgresql_version: 17
+    postgresql_config_version: 17
     postgresql_config_dest: /opt/postgresql/config
     postgresql_config_parameters:
       listen_addresses: '*'

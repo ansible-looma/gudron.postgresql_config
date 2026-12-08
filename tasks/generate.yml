@@ -36,4 +36,4 @@
     mode: "{{ postgresql_config_env_file_mode }}"
   become: true
   no_log: true
-  when: postgresql_config_env_file_enabled
+  when: postgresql_config__env_file_effective
